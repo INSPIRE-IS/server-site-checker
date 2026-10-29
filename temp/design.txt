@@ -1,0 +1,203 @@
+Purpose:
+I manage several Laravel applications on one Laravel Forge server. They currently use PHP 8.2. I need a safe dashboard that records a baseline before a PHP patch update, runs the same checks afterward, and compares the results.
+
+Environment:
+- Windows 11
+- Laravel Herd
+- Local PHP 8.2.35
+- Remote server managed by Laravel Forge and Envoyer
+- SSH access uses a private key
+- Use Laravel 12 with PHP ^8.2
+- Use SQLite locally
+- Use Blade, Vite and restrained utility-focused CSS
+- Do not use Vue or React
+- The checker must never modify a remote application
+
+Create the project in the current directory and implement it completely.
+
+Security rules:
+1. This is a read-only checker.
+2. Do not expose an arbitrary remote command input.
+3. Remote commands must come from a fixed allowlist in application code.
+4. Escape every configured path, username and command argument.
+5. Never run:
+   - artisan migrate
+   - artisan test
+   - artisan schedule:run
+   - artisan queue:work
+   - artisan queue:restart
+   - artisan optimize or cache-clearing commands
+   - composer install or update
+   - npm commands
+   - sudo commands unless support is added later and explicitly enabled
+6. Store the SSH private-key path in .env, never in the database.
+7. Do not display private keys, passwords, .env contents or database credentials.
+8. Protect the dashboard with local authentication.
+9. Add a production guard that refuses to run unless APP_ENV is local or the checker is explicitly enabled.
+
+Configuration:
+Create config/site-checker.php.
+
+Server configuration must come from .env:
+
+CHECKER_ENABLED=true
+CHECKER_SSH_HOST=
+CHECKER_SSH_PORT=22
+CHECKER_SSH_USER=forge
+CHECKER_SSH_PRIVATE_KEY_PATH=
+CHECKER_REMOTE_PHP=/usr/bin/php8.2
+CHECKER_REMOTE_COMPOSER=/usr/local/bin/composer
+CHECKER_TIMEOUT=30
+
+Configured applications must include:
+- id
+- display name
+- public URL
+- remote current-release path
+- deployment branch
+- codebase group
+- optional expected HTTP statuses, defaulting to 200 and 302
+- enabled flag
+
+Provide example entries for:
+- Campus Africa live
+- Campus Africa staging
+- Canopy Tours live
+- Canopy Tours staging
+- Adventure Safety
+- Chimp Safety App
+
+Do not invent remote paths beyond clearly marked examples.
+
+Use phpseclib/phpseclib version 3 for SSH.
+Use Laravel’s HTTP client for public URL checks.
+
+Checks:
+
+Server-level checks, run once per snapshot:
+- /usr/bin/php8.2 -v
+- default php -v
+- command -v php
+- PHP modules from /usr/bin/php8.2 -m
+- disk usage using df -h
+- queue process inventory using:
+  ps -eo user,pid,etimes,args | grep '[a]rtisan queue:work'
+- Capture command exit code, stdout, stderr and duration.
+
+Application-level checks:
+- Confirm the configured current directory exists.
+- Resolve the current symlink target with readlink -f.
+- Run `/usr/bin/php8.2 artisan --version`.
+- Run:
+  `/usr/bin/php8.2 /usr/local/bin/composer check-platform-reqs --no-dev`
+- Run `/usr/bin/php8.2 artisan schedule:list --no-ansi`.
+- Run `/usr/bin/php8.2 artisan migrate:status --no-ansi`, but only report:
+  - whether the command succeeded
+  - whether pending migrations were detected
+  - the raw output behind a collapsible details section
+- Check whether storage and bootstrap/cache are writable without modifying them.
+- Do not use Git commands because Envoyer releases can produce dubious ownership warnings.
+
+HTTP checks:
+- Request each configured public URL.
+- Record status code, final URL, redirect count and response time.
+- Treat configured expected statuses as passing.
+- Do not submit forms or authenticate remotely.
+
+Snapshots:
+- A user can create a snapshot with type:
+  - Baseline
+  - Post-update
+  - Manual
+- Store:
+  - server results
+  - application results
+  - HTTP results
+  - PHP version
+  - PHP module list
+  - timestamps
+  - raw command output, truncated safely
+- Runs must continue if one application fails.
+- Show progress while a run is active.
+- Prevent duplicate concurrent runs.
+
+Comparison:
+- Select two snapshots and compare them.
+- Highlight:
+  - PHP version changes
+  - added or removed PHP extensions
+  - commands that changed from pass to fail
+  - Composer requirement changes
+  - HTTP status changes
+  - response-time regressions
+  - missing queue workers
+  - newly pending migrations
+- Generate a deterministic plain-text and Markdown summary.
+- Do not use an external AI service for the summary.
+
+UI:
+- Quiet operational dashboard, not a marketing page.
+- Desktop and mobile responsive.
+- Use a dense table with:
+  Site, HTTP, Laravel boot, Composer, Database, Scheduler, Queue and Overall.
+- Use green, amber and red statuses with text labels, not colour alone.
+- Include filters for status, application and snapshot.
+- Raw output must be collapsed by default.
+- Add a confirmation modal before starting checks.
+- Clearly display “Read-only checks” on the run screen.
+- Do not use cards inside cards.
+- Avoid large decorative headings, gradients and excessive rounded elements.
+
+Database:
+Create migrations and models for:
+- checker_runs
+- checker_results
+
+Use JSON columns where appropriate, but keep commonly filtered status fields as normal indexed columns.
+
+Architecture:
+- SshCheckService
+- HttpCheckService
+- SnapshotComparisonService
+- RunSiteChecks job
+- Fixed check definitions represented by value objects or configuration
+- Controllers should coordinate rather than contain SSH parsing logic.
+- Use enums where supported by PHP 8.2.
+- Add structured logging without secrets.
+
+Testing:
+- Unit tests for command construction and parsing.
+- Unit tests for snapshot comparison.
+- Feature tests for authentication and starting a run.
+- Test that arbitrary commands cannot be supplied.
+- Mock SSH and HTTP; tests must never connect to the real server.
+- Test partial failure where one site fails but the run completes.
+- Test output truncation and secret redaction.
+
+Documentation:
+Create README.md containing:
+- Herd setup
+- SQLite setup
+- SSH key configuration
+- How to add applications
+- How to create baseline and post-update snapshots
+- Exact explanation of what is read-only
+- Commands that are deliberately prohibited
+- How to run tests
+- How to build frontend assets
+- Troubleshooting SSH permissions and Envoyer symlinks
+
+Implementation process:
+1. Inspect the environment.
+2. Present a short implementation plan.
+3. Create the application.
+4. Install dependencies.
+5. Implement the checker.
+6. Run migrations.
+7. Run automated tests.
+8. Build production frontend assets.
+9. Start or link the application through Herd.
+10. Provide the local URL and a concise manual test plan.
+
+Do not stop after scaffolding. Complete and verify the working application.
+Do not commit anything unless explicitly requested.
