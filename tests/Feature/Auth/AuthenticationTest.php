@@ -37,5 +37,9 @@ test('users can logout', function () {
     $response = $this->actingAs($user)->post('/logout');
 
     $this->assertGuest();
-    $response->assertRedirect('/');
+    $response->assertRedirect(route('login'));
+});
+
+test('guests are redirected away from the dashboard', function () {
+    $this->get('/dashboard')->assertRedirect(route('login'));
 });
