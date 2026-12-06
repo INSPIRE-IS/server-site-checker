@@ -5,7 +5,7 @@ Environment:
 - Windows 11
 - Laravel Herd
 - Local PHP 8.2.35
-- Remote server managed by Laravel Forge and Envoyer
+- Remote server managed by Laravel Forge deployments
 - SSH access uses a private key
 - Use Laravel 12 with PHP ^8.2
 - Use SQLite locally
@@ -53,7 +53,7 @@ Configured applications must include:
 - id
 - display name
 - public URL
-- remote current-release path
+- remote Forge application-root path (normal directory or zero-downtime symlink)
 - deployment branch
 - codebase group
 - optional expected HTTP statuses, defaulting to 200 and 302
@@ -86,7 +86,7 @@ Server-level checks, run once per snapshot:
 
 Application-level checks:
 - Confirm the configured current directory exists.
-- Resolve the current symlink target with readlink -f.
+- Resolve the configured application path canonically with readlink -f.
 - Run `/usr/bin/php8.2 artisan --version`.
 - Run:
   `/usr/bin/php8.2 /usr/local/bin/composer check-platform-reqs --no-dev`
@@ -96,7 +96,7 @@ Application-level checks:
   - whether pending migrations were detected
   - the raw output behind a collapsible details section
 - Check whether storage and bootstrap/cache are writable without modifying them.
-- Do not use Git commands because Envoyer releases can produce dubious ownership warnings.
+- Do not use Git commands because managed deployment directories can produce dubious ownership warnings.
 
 HTTP checks:
 - Request each configured public URL.
@@ -185,7 +185,7 @@ Create README.md containing:
 - Commands that are deliberately prohibited
 - How to run tests
 - How to build frontend assets
-- Troubleshooting SSH permissions and Envoyer symlinks
+- Troubleshooting SSH permissions and Forge application paths or zero-downtime symlinks
 
 Implementation process:
 1. Inspect the environment.
@@ -201,3 +201,85 @@ Implementation process:
 
 Do not stop after scaffolding. Complete and verify the working application.
 Do not commit anything unless explicitly requested.
+
+---
+
+Takeover and recovery extension (implemented 2026-11-02):
+
+The application now has two related responsibilities:
+
+1. PHP patch safety
+   - Record baseline and post-update operational snapshots.
+   - Compare PHP, extensions, Laravel, Composer, database, scheduler, queue and HTTP results.
+
+2. Forge/Xneelo ownership transition and disaster-recovery preparation
+   - Run a fixed read-only takeover inventory.
+   - Show actual backup evidence from the configured destination rather than treating empty folders as success.
+   - Guide critical application backup, fresh databases, persistent files, Git bundles, readable server configuration, root configuration and Forge control-plane evidence.
+   - Preserve exact recovery limitations and require a restore test before declaring the takeover complete.
+
+Takeover UI requirements:
+
+- The Takeover page is an operations workspace, not only an inventory table.
+- Show the state of TAKEOVER_ENABLED, TAKEOVER_ALLOW_SECRET_EXPORT, TAKEOVER_ALLOW_DATABASE_BACKUP and TAKEOVER_ALLOW_FILE_BACKUP without showing secrets.
+- Show counts for application folders, production environment files, fresh database dumps, Git bundles, storage trees, readable server archives, root archives and the Forge manual guide.
+- Empty placeholder folders must never be represented as completed backups.
+- Provide a dedicated authenticated How To page covering setup, inventory, critical artifacts, databases, files, root export, Forge evidence, verification and recovery tests.
+- Browser actions remain limited to the fixed read-only inventory.
+- Long-running or sensitive operations must display an exact terminal command and safety gate rather than accepting arbitrary commands in HTTP requests.
+- Never accept a sudo password in a web form.
+- Root export uses the CLI-only `php artisan takeover:export-root-config` command and a hidden one-time password prompt.
+- The sudo password must never be stored in .env, configuration cache, queue payloads, logs or the database.
+- After protected operations, the UI must remind the operator to return the phase gate to false and clear configuration.
+- Provide an authenticated Backup costs view with the current data-size assumption, 100GB/250GB/1TB scenarios, transparent exchange-rate assumption, provider pros/cons, recommended use and direct official pricing links.
+- Keep pricing data in configuration so it can be reviewed and updated without rewriting Blade templates.
+
+Current recovery destination:
+
+- External drive root is configured by TAKEOVER_LOCAL_ROOT.
+- The 2026-11-01/02 recovery point contains all six application environments, fresh MariaDB dumps, deployed source snapshots, verified Git bundles, persistent storage, readable server configuration and a verified root configuration archive.
+- Forge-hosted settings are documented manually because SSH cannot retrieve control-plane account/team, deployment and integration metadata.
+- The external drive is currently readable when connected and must be treated as confidential until drive-level encryption is enabled.
+
+Documentation source of truth:
+
+- README.md: developer setup, security model and root-export command.
+- Takeover > How to: operator-facing end-to-end workflow.
+- temp/move.txt: historical discussion plus current ownership-transition decisions.
+- temp/takeover/EXACT-BACKUP-PLAN.md: detailed recovery acceptance criteria and execution order.
+
+---
+
+Operations dashboard extension (implemented 2026-11-16):
+
+The ownership takeover has succeeded. Takeover remains preserved as an authenticated archive/playbook, but it is no longer the application's main focus.
+
+Primary navigation:
+
+- Overview: normal day-to-day server, backup and site health.
+- Snapshots: full and focused check history with raw sanitized detail.
+- Compare: baseline and post-update comparisons.
+- Takeover: the preserved inventory, recovery evidence, how-to and backup-cost workflow.
+
+Overview behavior:
+
+- Opening the page reads only results already stored in the local database. It must not contact the production server automatically.
+- Backups, resources and sites each have an independent manual refresh action.
+- Only one checker run may be active at a time.
+- Active run progress may be polled; this is UI progress polling, not continuous server monitoring.
+- A full snapshot continues to run every check group for historical/comparison use.
+- The server selector shows the configured server. It is intentionally disabled while only one server connection is configured; true multi-server SSH selection is a future extension.
+
+Backup status:
+
+- Campus Africa live and Canopy Tours live are configured with their deployed B2 backup-log prefixes.
+- The check runs as the application's isolated Linux user and reads only its latest `~/.local/state/whitehart-b2-backup/*.log` file.
+- Passed requires the exact verified-completion line written after rclone upload and remote size verification, and a log age of no more than 36 hours.
+- A verified but older log is a warning. A missing or incomplete latest log is failed.
+- The dashboard proves that the scheduled script reported a verified run; periodic database restore and document-open tests remain the stronger disaster-recovery proof.
+
+Server resources:
+
+- Read-only fixed commands collect memory, CPU, root disk, block-device type, uptime/load, Ubuntu release, kernel and cached pending-package information.
+- Pending updates deliberately uses the current APT cache. The web checker must not run `sudo apt update`, install packages or expose listening-process details.
+- Resource output is parsed into compact metrics while sanitized raw output remains available in Snapshots.

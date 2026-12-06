@@ -45,6 +45,34 @@ return [
             'throw' => false,
         ],
 
+        /*
+         * A mounted home-server share or external drive can be used here.
+         * Keep it private and outside the application/public directories.
+         */
+        'takeover_local' => [
+            'driver' => 'local',
+            'root' => env('TAKEOVER_LOCAL_ROOT', storage_path('app/takeover-backups')),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
+        /*
+         * S3-compatible storage (including private MinIO) uses the standard
+         * AWS_* settings. The Flysystem S3 adapter is installed separately.
+         */
+        'takeover_s3' => [
+            'driver' => 's3',
+            'key' => env('AWS_ACCESS_KEY_ID'),
+            'secret' => env('AWS_SECRET_ACCESS_KEY'),
+            'region' => env('AWS_DEFAULT_REGION'),
+            'bucket' => env('AWS_BUCKET'),
+            'url' => env('AWS_URL'),
+            'endpoint' => env('AWS_ENDPOINT'),
+            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),
