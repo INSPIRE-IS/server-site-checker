@@ -61,7 +61,7 @@
             <ol class="mt-3 list-decimal space-y-2 pl-5 text-slate-700">
                 <li>On the checker host, open a terminal as the site user and enter the active app directory containing <code>artisan</code>. For a release-based deployment, use <code>current</code>. Run <code>php artisan checker:ssh-key</code> to create a dedicated key in the site user’s home directory or show its existing public key.</li>
                 <li>Copy the <code>ssh-ed25519</code> public key line to the monitored server. In Forge, add it under that server’s SSH keys and assign it to the account in <code>CHECKER_SSH_USER</code> and the isolated site users used by site and backup checks.</li>
-                <li>Copy the printed <code>CHECKER_SSH_PRIVATE_KEY_PATH</code> setting into the environment file shared across releases. Keep the private key on the checker host. The checker’s web process and queue worker need read access.</li>
+                <li>Set <code>CHECKER_SSH_PRIVATE_KEY_PATH</code> in the environment file shared across releases. If the web process restricts access to the site’s private directory, copy the key into a private folder under <code>deploy/shared</code>, set file permissions to <code>600</code>, and use that absolute path. Both the web process and queue worker need read access.</li>
                 <li>Run <code>php artisan config:clear</code> (or rebuild the config cache if your deployment uses one). Restart the checker’s queue worker so it loads the new settings, then refresh this page and try a check.</li>
             </ol>
         </details>

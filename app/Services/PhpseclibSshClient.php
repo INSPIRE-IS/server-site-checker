@@ -98,7 +98,7 @@ class PhpseclibSshClient implements SshClient
             throw new InvalidArgumentException('SSH timeout must be at least one second.');
         }
 
-        if ($this->privateKeyPath === '' || ! is_file($this->privateKeyPath) || ! is_readable($this->privateKeyPath)) {
+        if ($this->privateKeyPath === '' || ! @is_file($this->privateKeyPath) || ! @is_readable($this->privateKeyPath)) {
             throw new SshDiagnosticException('The configured SSH private key path must reference a file readable by this process.');
         }
     }

@@ -29,8 +29,12 @@ class CheckerConfigurationValidator
         }
         if ($keyPath === '') {
             $issues[] = 'Set CHECKER_SSH_PRIVATE_KEY_PATH to the local private-key file.';
-        } elseif (! is_file($keyPath) || ! is_readable($keyPath)) {
+        } elseif (! @is_file($keyPath) || ! @is_readable($keyPath)) {
             $issues[] = 'The configured SSH private-key file is not readable.';
+
+            if (ini_get('open_basedir')) {
+                $issues[] = 'PHP restricts file access in this process. Use a private key path allowed by this site’s open_basedir settings, such as its private shared deployment directory.';
+            }
         }
 
         foreach (['site-checker.remote.php', 'site-checker.remote.composer'] as $key) {
