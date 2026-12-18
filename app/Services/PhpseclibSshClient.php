@@ -5,10 +5,12 @@ namespace App\Services;
 use App\Contracts\SshClient;
 use App\Data\CommandExecution;
 use App\Data\RemoteCommand;
+use App\Exceptions\SshDiagnosticException;
 use InvalidArgumentException;
 use phpseclib3\Crypt\PublicKeyLoader;
 use phpseclib3\Net\SSH2;
 use RuntimeException;
+use Throwable;
 
 class PhpseclibSshClient implements SshClient
 {
@@ -53,20 +55,30 @@ class PhpseclibSshClient implements SshClient
 
         $this->validateConfiguration($user);
 
-        $keyContents = file_get_contents($this->privateKeyPath);
+        $keyContents = @file_get_contents($this->privateKeyPath);
 
         if ($keyContents === false) {
-            throw new RuntimeException('The configured SSH private key could not be read.');
+            throw new SshDiagnosticException('The configured SSH private key could not be read by this process.');
         }
 
         $ssh = new SSH2($this->host, $this->port, $this->timeout);
         $ssh->setTimeout($this->timeout);
         $ssh->enableQuietMode();
-        $key = PublicKeyLoader::loadPrivateKey($keyContents);
+        try {
+            $key = PublicKeyLoader::loadPrivateKey($keyContents);
+        } catch (Throwable $exception) {
+            throw new SshDiagnosticException('The configured private key could not be loaded. Check its format and whether it requires a passphrase.', previous: $exception);
+        }
         unset($keyContents);
 
-        if (! $ssh->login($user, $key)) {
-            throw new RuntimeException('SSH authentication failed.');
+        try {
+            $authenticated = $ssh->login($user, $key);
+        } catch (Throwable $exception) {
+            throw new SshDiagnosticException('The SSH connection failed or timed out. Check the host, port, and firewall rules for the checker host.', previous: $exception);
+        }
+
+        if (! $authenticated) {
+            throw new SshDiagnosticException('SSH rejected the key for this account. Check the matching public key and account permissions on the monitored server.');
         }
 
         return $this->connections[$user] = $ssh;
@@ -87,7 +99,7 @@ class PhpseclibSshClient implements SshClient
         }
 
         if ($this->privateKeyPath === '' || ! is_file($this->privateKeyPath) || ! is_readable($this->privateKeyPath)) {
-            throw new InvalidArgumentException('The configured SSH private key path must reference a readable file.');
+            throw new SshDiagnosticException('The configured SSH private key path must reference a file readable by this process.');
         }
     }
 }

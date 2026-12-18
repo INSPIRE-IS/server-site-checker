@@ -25,6 +25,7 @@ class OperationsDashboardService
             ->whereIn('status', [CheckerRunStatus::Queued, CheckerRunStatus::Running])
             ->latest()
             ->first();
+        $latestRun = CheckerRun::query()->latest('id')->first();
 
         $backupResults = $backupRun?->results->where('check_key', CheckKey::BackupStatus)->keyBy('application_id') ?? collect();
         $backups = $this->applications->enabled()
@@ -45,6 +46,7 @@ class OperationsDashboardService
 
         return compact(
             'activeRun',
+            'latestRun',
             'backupRun',
             'resourceRun',
             'siteRun',

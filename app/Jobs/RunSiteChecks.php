@@ -8,6 +8,7 @@ use App\Enums\CheckerRunProfile;
 use App\Enums\CheckKey;
 use App\Enums\CheckScope;
 use App\Enums\CheckStatus;
+use App\Exceptions\SshDiagnosticException;
 use App\Models\CheckerResult;
 use App\Models\CheckerRun;
 use App\Services\CheckCatalog;
@@ -190,7 +191,10 @@ class RunSiteChecks implements ShouldBeUnique, ShouldQueue
                 'status' => CheckStatus::Failed,
                 'application_id' => $application?->id,
                 'application_name' => $application?->name,
-                'data' => ['exception' => $exception::class],
+                'data' => [
+                    'exception' => $exception::class,
+                    'diagnostic' => $exception instanceof SshDiagnosticException ? $exception->getMessage() : null,
+                ],
                 'started_at' => $startedAt,
                 'completed_at' => now(),
             ]);

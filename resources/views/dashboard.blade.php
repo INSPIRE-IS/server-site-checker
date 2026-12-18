@@ -66,10 +66,29 @@
             </ol>
         </details>
 
+        <details class="mt-4 border border-slate-200 bg-white p-4 text-sm" open>
+            <summary class="cursor-pointer font-semibold">Troubleshoot SSH and the queue</summary>
+            <p class="mt-2">Queue connection <code>{{ config('queue.default') }}</code>. Refresh jobs use <code>site-checker</code>.</p>
+            @if ($latestRun)
+                <p class="mt-2"><a class="text-blue-700 underline" href="{{ route('snapshots.index', ['snapshot' => $latestRun->id]) }}">Latest run #{{ $latestRun->id }}</a> · {{ ucfirst($latestRun->status->value) }} · {{ $latestRun->completed_checks }} of {{ $latestRun->total_checks }} checks.</p>
+            @endif
+            <form method="POST" action="{{ route('checker.diagnostics.store') }}" data-checker-diagnostics class="mt-3">
+                @csrf
+                <button type="submit" class="border border-slate-300 px-3 py-2 font-semibold hover:bg-slate-50 disabled:opacity-50">Test SSH and queue worker</button>
+                <div class="mt-2 space-y-1" role="status" aria-live="polite">
+                    <p data-diagnostic-ssh></p>
+                    <p data-diagnostic-queue></p>
+                </div>
+            </form>
+        </details>
+
         @if ($activeRun)
             <section class="mt-5 border border-blue-200 bg-blue-50 p-4" data-run-progress data-status-url="{{ route('runs.status', $activeRun) }}">
                 <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm font-semibold text-blue-950">Refreshing {{ $activeRun->profile->label() }}</p><p data-progress-count class="text-xs text-blue-800">{{ $activeRun->completed_checks }} of {{ $activeRun->total_checks ?: 'pending' }} checks</p></div><span data-progress-percent class="text-sm font-semibold text-blue-950">{{ $activeRun->progress }}%</span></div>
                 <div class="mt-3 h-2 overflow-hidden bg-blue-100" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $activeRun->progress }}"><div data-progress-bar class="h-full bg-blue-600 transition-[width]" style="width: {{ $activeRun->progress }}%"></div></div>
+                @if ($activeRun->status === \App\Enums\CheckerRunStatus::Queued)
+                    <p class="mt-2 text-xs text-blue-800">Waiting for a worker on the <code>site-checker</code> queue since {{ $activeRun->created_at?->diffForHumans() }}.</p>
+                @endif
             </section>
         @endif
 
@@ -83,8 +102,18 @@
                     @foreach ($backups as $backup)
                         @php($result = $backup['result'])
                         <div class="grid gap-3 p-4 sm:grid-cols-[1fr_auto] sm:items-center">
-                            <div><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">{{ $backup['application']->name }}</h3><x-status-badge :status="$result?->status ?? 'pending'" /></div><p class="mt-1 text-sm text-slate-500">@if ($result)Last verified {{ \Illuminate\Support\Carbon::parse($result->data['completed_at'])->diffForHumans() }} · {{ $result->data['age_hours'] }} hours old @else No backup check saved yet @endif</p></div>
-                            <div class="text-left sm:text-right"><p class="text-xs uppercase tracking-wide text-slate-400">Remote verification</p><p class="mt-1 text-sm font-medium">{{ $result?->data['verified'] ? 'Completed successfully' : 'Awaiting check' }}</p></div>
+                            <div><div class="flex flex-wrap items-center gap-2"><h3 class="font-semibold">{{ $backup['application']->name }}</h3><x-status-badge :status="$result?->status ?? 'pending'" /></div>
+                                <p class="mt-1 text-sm text-slate-500">
+                                    @if (data_get($result, 'data.verified') && data_get($result, 'data.completed_at'))
+                                        Last verified {{ \Illuminate\Support\Carbon::parse(data_get($result, 'data.completed_at'))->diffForHumans() }}
+                                    @elseif ($result)
+                                        {{ data_get($result, 'data.diagnostic') ?? 'No verified completion found. Open the latest run for details.' }}
+                                    @else
+                                        No backup check saved yet
+                                    @endif
+                                </p>
+                            </div>
+                            <div class="text-left sm:text-right"><p class="text-xs uppercase tracking-wide text-slate-400">Remote verification</p><p class="mt-1 text-sm font-medium">{{ data_get($result, 'data.verified') ? 'Completed successfully' : ($result ? 'Unverified' : 'Awaiting check') }}</p></div>
                         </div>
                     @endforeach
                 </div>

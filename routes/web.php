@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\CheckerRunController;
+use App\Http\Controllers\CheckerDiagnosticsController;
 use App\Http\Controllers\ComparisonController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SnapshotController;
@@ -17,6 +18,10 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::post('/checker/diagnostics', [CheckerDiagnosticsController::class, 'store'])
+        ->middleware('throttle:3,1')->name('checker.diagnostics.store');
+    Route::get('/checker/diagnostics/{probe}', [CheckerDiagnosticsController::class, 'status'])
+        ->whereUuid('probe')->name('checker.diagnostics.status');
     Route::get('/snapshots', SnapshotController::class)->name('snapshots.index');
     Route::get('/comparisons', ComparisonController::class)->name('comparisons.index');
     Route::post('/runs', [CheckerRunController::class, 'store'])->name('runs.store');

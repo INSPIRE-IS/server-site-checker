@@ -15,7 +15,7 @@ if (progress) {
                 credentials: 'same-origin',
             });
 
-            if (!response.ok) return;
+            if (!response.ok) throw new Error('Progress is temporarily unavailable');
 
             const run = await response.json();
             const count = progress.querySelector('[data-progress-count]');
@@ -41,3 +41,65 @@ if (progress) {
 
     window.setTimeout(poll, 1500);
 }
+
+const diagnostics = document.querySelector('[data-checker-diagnostics]');
+
+diagnostics?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = diagnostics.querySelector('button');
+    const ssh = diagnostics.querySelector('[data-diagnostic-ssh]');
+    const queue = diagnostics.querySelector('[data-diagnostic-queue]');
+    const request = async (url, options = {}) => {
+        const response = await fetch(url, {
+            ...options,
+            headers: { Accept: 'application/json' },
+            signal: AbortSignal.timeout(45000),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        return response.json();
+    };
+
+    button.disabled = true;
+    ssh.textContent = 'SSH — Testing the server account…';
+    queue.textContent = 'Queue — Submitting a test job…';
+
+    try {
+        const result = await request(diagnostics.action, {
+            method: 'POST',
+            body: new FormData(diagnostics),
+        });
+        ssh.textContent = `SSH — ${result.ssh}`;
+        if (result.queue.message) {
+            queue.textContent = `Queue — ${result.queue.message}`;
+            return;
+        }
+
+        queue.textContent = 'Queue — Waiting for a worker on site-checker…';
+        const deadline = Date.now() + 20000;
+        do {
+            const status = await request(result.queue.status_url);
+            if (status.state === 'processed') {
+                queue.textContent = 'Queue — A worker on site-checker processed the test job.';
+                return;
+            }
+            await new Promise(resolve => window.setTimeout(resolve, 1500));
+        } while (Date.now() < deadline);
+
+        queue.textContent = 'Queue — No response yet. The worker may be busy. If refreshes stay queued, check that the Forge background process listens to site-checker and uses this app’s queue and cache settings.';
+    } catch (error) {
+        if (error.message === '429') {
+            ssh.textContent = 'Too many tests. Try again in a minute.';
+            queue.textContent = '';
+        } else if (error.message === '401' || error.message === '419') {
+            ssh.textContent = 'Your session expired. Reload the dashboard before testing again.';
+            queue.textContent = '';
+        } else if (ssh.textContent.includes('Testing')) {
+            ssh.textContent = 'The dashboard did not receive a diagnostic result. Reload and try again.';
+            queue.textContent = '';
+        } else {
+            queue.textContent = 'Queue — The dashboard could not read the worker test status.';
+        }
+    } finally {
+        button.disabled = false;
+    }
+});
