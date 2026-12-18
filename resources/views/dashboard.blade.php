@@ -56,6 +56,16 @@
             <section class="border-b border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-950"><h2 class="font-semibold">Configuration required before refreshing</h2><ul class="mt-2 list-disc space-y-1 pl-5">@foreach ($readiness->issues as $issue)<li>{{ $issue }}</li>@endforeach</ul></section>
         @endif
 
+        <details class="mt-4 border border-slate-200 bg-white p-4 text-sm" @if (collect($readiness->issues)->contains(fn ($issue) => str_contains($issue, 'private-key'))) open @endif>
+            <summary class="cursor-pointer font-semibold">Set up the checker SSH key</summary>
+            <ol class="mt-3 list-decimal space-y-2 pl-5 text-slate-700">
+                <li>On the host running this checker, open a terminal as the checker site user and change to the app directory containing <code>artisan</code>. Run <code>php artisan checker:ssh-key</code>. The command creates a dedicated key or shows the public key for the one already created.</li>
+                <li>Copy the <code>ssh-ed25519</code> public key line to the monitored server. In Forge, add it under that server’s SSH keys and assign it to the account in <code>CHECKER_SSH_USER</code> and the isolated site users used by site and backup checks.</li>
+                <li>Copy the printed <code>CHECKER_SSH_PRIVATE_KEY_PATH</code> setting into the deployed checker’s environment. Keep the private key on the checker host. The checker’s web process and queue worker need read access.</li>
+                <li>Run <code>php artisan config:clear</code> (or rebuild the config cache if your deployment uses one). Restart the checker’s queue worker so it loads the new settings, then refresh this page and try a check.</li>
+            </ol>
+        </details>
+
         @if ($activeRun)
             <section class="mt-5 border border-blue-200 bg-blue-50 p-4" data-run-progress data-status-url="{{ route('runs.status', $activeRun) }}">
                 <div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-sm font-semibold text-blue-950">Refreshing {{ $activeRun->profile->label() }}</p><p data-progress-count class="text-xs text-blue-800">{{ $activeRun->completed_checks }} of {{ $activeRun->total_checks ?: 'pending' }} checks</p></div><span data-progress-percent class="text-sm font-semibold text-blue-950">{{ $activeRun->progress }}%</span></div>

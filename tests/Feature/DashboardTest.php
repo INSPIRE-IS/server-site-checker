@@ -140,3 +140,14 @@ test('the operations overview tolerates legacy unstructured resource results', f
         ->assertSee('Root disk')
         ->assertSee('Not checked');
 });
+
+test('the dashboard opens SSH setup instructions when the configured key is missing', function () {
+    config()->set('site-checker.ssh.private_key_path', base_path('missing-checker-key'));
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('The configured SSH private-key file is not readable.')
+        ->assertSee('Set up the checker SSH key')
+        ->assertSee('php artisan checker:ssh-key');
+});
