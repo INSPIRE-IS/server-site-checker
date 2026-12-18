@@ -59,9 +59,9 @@
         <details class="mt-4 border border-slate-200 bg-white p-4 text-sm" @if (collect($readiness->issues)->contains(fn ($issue) => str_contains($issue, 'private-key'))) open @endif>
             <summary class="cursor-pointer font-semibold">Set up the checker SSH key</summary>
             <ol class="mt-3 list-decimal space-y-2 pl-5 text-slate-700">
-                <li>On the host running this checker, open a terminal as the checker site user and change to the app directory containing <code>artisan</code>. Run <code>php artisan checker:ssh-key</code>. The command creates a dedicated key or shows the public key for the one already created.</li>
+                <li>On the checker host, open a terminal as the site user and enter the active app directory containing <code>artisan</code>. For a release-based deployment, use <code>current</code>. Run <code>php artisan checker:ssh-key</code> to create a dedicated key in the site user’s home directory or show its existing public key.</li>
                 <li>Copy the <code>ssh-ed25519</code> public key line to the monitored server. In Forge, add it under that server’s SSH keys and assign it to the account in <code>CHECKER_SSH_USER</code> and the isolated site users used by site and backup checks.</li>
-                <li>Copy the printed <code>CHECKER_SSH_PRIVATE_KEY_PATH</code> setting into the deployed checker’s environment. Keep the private key on the checker host. The checker’s web process and queue worker need read access.</li>
+                <li>Copy the printed <code>CHECKER_SSH_PRIVATE_KEY_PATH</code> setting into the environment file shared across releases. Keep the private key on the checker host. The checker’s web process and queue worker need read access.</li>
                 <li>Run <code>php artisan config:clear</code> (or rebuild the config cache if your deployment uses one). Restart the checker’s queue worker so it loads the new settings, then refresh this page and try a check.</li>
             </ol>
         </details>
@@ -80,6 +80,11 @@
                     <p data-diagnostic-queue></p>
                 </div>
             </form>
+            <details class="mt-3">
+                <summary class="cursor-pointer font-medium">Worker setup for release-based deployments</summary>
+                <p class="mt-2">On the host running the checker, configure your process supervisor to run <code>php artisan queue:work --queue=site-checker,default --tries=1</code> as the checker site user. Use the absolute path to <code>current</code> as its working directory and the PHP CLI version configured for the app.</p>
+                <p class="mt-2">After switching releases, restart the supervised worker so it starts from the new <code>current</code>. The web app and worker need the same shared environment, queue backend, and cache.</p>
+            </details>
         </details>
 
         @if ($activeRun)

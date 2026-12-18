@@ -85,7 +85,7 @@ diagnostics?.addEventListener('submit', async (event) => {
             await new Promise(resolve => window.setTimeout(resolve, 1500));
         } while (Date.now() < deadline);
 
-        queue.textContent = 'Queue — No response yet. The worker may be busy. If refreshes stay queued, check that the Forge background process listens to site-checker and uses this app’s queue and cache settings.';
+        queue.textContent = 'Queue — No response yet. The worker may be busy. If refreshes stay queued, check the worker on the checker host. It should listen to site-checker and use this app’s queue and cache settings.';
     } catch (error) {
         if (error.message === '429') {
             ssh.textContent = 'Too many tests. Try again in a minute.';
